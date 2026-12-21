@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Copiloto IA EUR/USD — Ilimitado</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; }
+    .app { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; background: var(--card); padding: 14px 18px; border-radius: 12px; border: 1px solid var(--border); }
+    .title { font-size: 1.1rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .badge { background: rgba(16,185,129,.18); color: var(--green); border: 1px solid rgba(16,185,129,.4); font-size: 0.72rem; padding: 3px 8px; border-radius: 999px; font-weight: 600; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select, button, input { background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; }
+    button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+    .btn-primary { background: var(--blue); border-color: var(--blue); }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-mode { background: #0f172a; }
+    .btn-mode.active { background: var(--blue); border-color: var(--blue); }
+    .btn-green { background: rgba(16,185,129,.18); color: var(--green); border-color: rgba(16,185,129,.5); }
+    .btn-red { background: rgba(239,68,68,.18); color: var(--red); border-color: rgba(239,68,68,.5); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    #chart { width: 100%; height: 340px; }
+    .signal-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 10px; }
+    .stat { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .stat-label { color: var(--muted); font-size: 0.75rem; margin-bottom: 4px; }
+    .stat-val { font-size: 1.05rem; font-weight: 700; }
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .wait { color: var(--amber); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .note { color: var(--muted); font-size: 0.78rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title">
+        Copiloto Trading IA
+        <span class="badge">ANÁLISIS ILIMITADOS</span>
+      </div>
+      <div class="controls">
+        <select id="pair">
+          <option value="EUR/USD" selected>EUR/USD</option>
+          <option value="GBP/USD">GBP/USD</option>
+          <option value="USD/JPY">USD/JPY</option>
+          <option value="BTC/USDT">BTC/USDT</option>
+        </select>
+        <select id="tf">
+          <option value="1m">1m</option>
+          <option value="5m" selected>5m</option>
+          <option value="15m">15m</option>
+        </select>
+        <button onclick="regenData()">Nuevas velas</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="chart"></div>
+      <div class="controls" style="margin-top:12px;">
+        <button class="btn-mode active" data-mode="Auto">Auto</button>
+        <button class="btn-mode" data-mode="Impulso">Impulso</button>
+        <button class="btn-mode" data-mode="Reversión">Reversión</button>
+        <button class="btn-mode" data-mode="Ruptura">Ruptura</button>
+        <button class="btn-primary" style="margin-left:auto;" onclick="analizar()">Analizar ahora (Ilimitado)</button>
+      </div>
+
+      <div class="signal-box" id="signalBox">
+        <div class="stat">
+          <div class="stat-label">Señal / Dirección</div>
+          <div class="stat-val wait" id="sigDir">Esperando análisis…</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Modo aplicado</div>
+          <div class="stat-val" id="sigMode">Auto</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Confluencia (EMA 9 / 21 + RSI)</div>
+          <div class="stat-val" id="sigMetrics">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Análisis realizados hoy</div>
+          <div class="stat-val" id="sigCount">0 (Sin límite)</div>
+        </div>
+      </div>
+      <div class="note" id="sigReason">
+        Presiona <strong>Analizar ahora</strong> para evaluar las velas actuales. *Modo demo con velas simuladas realistas de EUR/USD para practicar gratis sin API.*
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <strong>Diario Local (guardado en tu navegador)</strong>
+        <div class="controls">
+          <button class="btn-green" onclick="registrar('Ganada')">+ Registrar Ganada</button>
+          <button class="btn-red" onclick="registrar('Perdida')">+ Registrar Perdida</button>
+          <button onclick="limpiarDiario()">Limpiar</button>
+        </div>
+      </div>
+      <div class="note" id="statsResumen">Operaciones: 0 | Winrate: 0%</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Par</th>
+            <th>Temp.</th>
+            <th>Modo</th>
+            <th>Dirección</th>
+            <th>Resultado</th>
+          </tr>
+        </thead>
+        <tbody id="journalBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let mode = 'Auto';
+    let candles = [];
+    let lastSignal = { dir: 'Esperar', mode: 'Auto' };
+    let countToday = Number(localStorage.getItem('ia_count_today') || 0);
+    let journal = JSON.parse(localStorage.getItem('ia_journal') || '[]');
+
+    const chartEl = document.getElementById('chart');
+    const chart = LightweightCharts.createChart(chartEl, {
+      layout: { background: { color: '#0f172a' }, textColor: '#cbd5e1' },
+      grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
+      timeScale: { timeVisible: true, secondsVisible: false },
+      rightPriceScale: { borderColor: '#334155' },
+    });
+    const series = chart.addCandlestickSeries({
+      upColor: '#10b981', downColor: '#ef4444',
+      borderVisible: false, wickUpColor: '#10b981', wickDownColor: '#ef4444'
+    });
+
+    function basePrice(pair) {
+      if (pair === 'EUR/USD') return 1.08450;
+      if (pair === 'GBP/USD') return 1.26800;
+      if (pair === 'USD/JPY') return 154.20;
+      return 96500;
+    }
+
+    function volatility(pair) {
+      if (pair === 'EUR/USD' || pair === 'GBP/USD') return 0.00045;
+      if (pair === 'USD/JPY') return 0.08;
+      return 180;
+    }
+
+    function regenData() {
+      const pair = document.getElementById('pair').value;
+      const vol = volatility(pair);
+      let price = basePrice(pair);
+      let now = Math.floor(Date.now() / 1000) - 80 * 300;
+      candles = [];
+      for (let i = 0; i < 80; i++) {
+        const open = price;
+        const delta = (Math.random() - 0.49) * vol * 2.2;
+        const close = +(open + delta).toFixed(pair.includes('USD/') && pair !== 'USD/JPY' || pair === 'EUR/USD' || pair === 'GBP/USD' ? 5 : 2);
+        const high = +(Math.max(open, close) + Math.random() * vol).toFixed(5);
+        const low = +(Math.min(open, close) - Math.random() * vol).toFixed(5);
+        candles.push({ time: now + i * 300, open, high, low, close });
+        price = close;
+      }
+      series.setData(candles);
+      chart.timeScale().fitContent();
+    }
+
+    function ema(arr, period) {
+      const k = 2 / (period + 1);
+      let val = arr[0];
+      for (let i = 1; i < arr.length; i++) val = arr[i] * k + val * (1 - k);
+      return val;
+    }
+
+    function calcRSI(closes, period = 14) {
+      let gains = 0, losses = 0;
+      for (let i = closes.length - period; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff; else losses -= diff;
+      }
+      if (losses === 0) return 100;
+      const rs = gains / losses;
+      return 100 - 100 / (1 + rs);
+    }
+
+    function analizar() {
+      const closes = candles.map(c => c.close);
+      const last = candles[candles.length - 1];
+      const prev20 = candles.slice(-21, -1);
+      const hi20 = Math.max(...prev20.map(c => c.high));
+      const lo20 = Math.min(...prev20.map(c => c.low));
+      const ema9 = ema(closes.slice(-30), 9);
+      const ema21 = ema(closes.slice(-40), 21);
+      const rsi = calcRSI(closes, 14);
+
+      let chosen = mode;
+      let dir = 'ESPERAR / SIN SETUP';
+      let cls = 'wait';
+      let reason = 'No hay suficiente confluencia para entrar.';
+
+      const evalImpulso = () => {
+        if (ema9 > ema21 && last.close > last.open && rsi > 52 && rsi < 72) return ['COMPRA (Call)', 'up', 'Tendencia alcista (EMA 9 > EMA 21) + vela de cuerpo comprador.'];
+        if (ema9 < ema21 && last.close < last.open && rsi < 48 && rsi > 28) return ['VENTA (Put)', 'down', 'Tendencia bajista (EMA 9 < EMA 21) + vela vendedora.'];
+        return null;
+      };
+      const evalReversion = () => {
+        if (rsi <= 32) return ['COMPRA (Rebote)', 'up', 'Sobreventa (RSI ≤ 32) — posible agotamiento bajista.'];
+        if (rsi >= 68) return ['VENTA (Rebote)', 'down', 'Sobrecompra (RSI ≥ 68) — posible agotamiento alcista.'];
+        return null;
+      };
+      const evalRuptura = () => {
+        if (last.close > hi20) return ['COMPRA (Ruptura)', 'up', 'Cierre por encima del máximo de las últimas 20 velas.'];
+        if (last.close < lo20) return ['VENTA (Ruptura)', 'down', 'Cierre por debajo del mínimo de las últimas 20 velas.'];
+        return null;
+      };
+
+      let res = null;
+      if (mode === 'Impulso') res = evalImpulso();
+      else if (mode === 'Reversión') res = evalReversion();
+      else if (mode === 'Ruptura') res = evalRuptura();
+      else {
+        res = evalRuptura();
+        if (res) chosen = 'Auto → Ruptura';
+        else {
+          res = evalReversion();
+          if (res) chosen = 'Auto → Reversión';
+          else {
+            res = evalImpulso();
+            if (res) chosen = 'Auto → Impulso';
+          }
+        }
+      }
+
+      if (res) [dir, cls, reason] = res;
+      countToday++;
+      localStorage.setItem('ia_count_today', String(countToday));
+      lastSignal = { dir, mode: chosen };
+
+      const dirEl = document.getElementById('sigDir');
+      dirEl.textContent = dir;
+      dirEl.className = 'stat-val ' + cls;
+      document.getElementById('sigMode').textContent = chosen;
+      document.getElementById('sigMetrics').textContent = `RSI ${rsi.toFixed(1)} | ${ema9 > ema21 ? 'EMA Alcista' : 'EMA Bajista'}`;
+      document.getElementById('sigCount').textContent = `${countToday} (Sin límite)`;
+      document.getElementById('sigReason').innerHTML = `<strong>Lectura:</strong> ${reason}`;
+    }
+
+    function registrar(resultado) {
+      const hora = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+      journal.unshift({
+        hora,
+        par: document.getElementById('pair').value,
+        tf: document.getElementById('tf').value,
+        modo: lastSignal.mode,
+        dir: lastSignal.dir,
+        resultado
+      });
+      localStorage.setItem('ia_journal', JSON.stringify(journal));
+      renderJournal();
+    }
+
+    function limpiarDiario() {
+      journal = [];
+      localStorage.setItem('ia_journal', '[]');
+      renderJournal();
+    }
+
+    function renderJournal() {
+      const body = document.getElementById('journalBody');
+      body.innerHTML = journal.map(r => `
+        <tr>
+          <td>${r.hora}</td>
+          <td>${r.par}</td>
+          <td>${r.tf}</td>
+          <td>${r.modo}</td>
+          <td>${r.dir}</td>
+          <td class="${r.resultado === 'Ganada' ? 'up' : 'down'}">${r.resultado}</td>
+        </tr>
+      `).join('');
+      const wins = journal.filter(r => r.resultado === 'Ganada').length;
+      const wr = journal.length ? ((wins / journal.length) * 100).toFixed(1) : '0';
+      document.getElementById('statsResumen').textContent = `Operaciones: ${journal.length} | Winrate: ${wr}%`;
+    }
+
+    document.querySelectorAll('.btn-mode').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.btn-mode').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode = btn.dataset.mode;
+      });
+    });
+
+    document.getElementById('pair').addEventListener('change', regenData);
+    document.getElementById('sigCount').textContent = `${countToday} (Sin límite)`;
+    regenData();
+    renderJournal();
+  </script>
+</body>
+</html>
